@@ -32,6 +32,7 @@ Choose the release workflow for your target:
 | `nnex ship tool` | CLI binaries to a public release repo, with a Homebrew formula update |
 | `nnex ship cask` | A signed, notarized macOS app to a public release repo, with a Homebrew cask update |
 | `nnex ship app` | An iOS build to App Store Connect, with version and What's New updates and a tagged GitHub release |
+| `nnex ship skill` | A standalone skill plugin as a tagged GitHub release, pinned in a private marketplace |
 
 For example, after configuring a CLI target, preview a patch release:
 
@@ -63,7 +64,7 @@ From a Swift CLI project's Git repository with a clean working tree and Homebrew
 nnex install
 ```
 
-nnex runs the project's recorded build and test commands, builds a release binary for this Mac, and links it into Homebrew's bin directory under the tool's own command name. Without recorded commands, it uses `swift build` and `swift test` without saving them to configuration. Use `--executable <product>` to select a product when the project has several.
+nnex runs the project's recorded build and test commands, builds a release binary for this Mac, and links it into Homebrew's bin directory under the tool's own command name. Without recorded commands, it uses `swift build` and `swift test` without saving them to configuration. Use `nnex install <product>` to select a product when the project has several. The positional target replaces the former `--executable` option; update existing scripts accordingly.
 
 If Homebrew already owns the command, nnex asks before uninstalling that formula and remembers it for restoration. Declining keeps Homebrew's command but still updates the stored local build. Unrelated files and links at the destination are left alone.
 
@@ -81,7 +82,7 @@ If the command already uses an older Homebrew installation from the same formula
 
 ## Install a local macOS app build
 
-From your project's Git repository with a clean working tree and Xcode installed, run `nnex install` from the folder holding the Xcode project. Choose the macOS app when prompted, or pass `--executable <app-name>` to select it explicitly.
+From your project's Git repository with a clean working tree and Xcode installed, run `nnex install` from the folder holding the Xcode project. Choose the macOS app when prompted, or pass `nnex install <app-name>` to select it explicitly.
 
 nnex uses the cask scheme recorded in `.nnex/nnex.json`, a scheme matching the app's name, or the project's only scheme. If it cannot determine the scheme, record it as `distribution.cask.scheme` for the app target before retrying.
 
@@ -91,11 +92,23 @@ Replacing an existing app requires confirmation and moves the old copy to the Tr
 
 Apps installed this way are not tracked by `nnex uninstall`; remove them manually.
 
+## Release a standalone skill plugin
+
+Run `nnex init` at the root of a private GitHub repository containing one plugin in `.claude-plugin/plugin.json`. The manifest must include a name and description. Before publishing, configure `privateSkillMarketplace` in `~/.nnex/nnex.json` with the marketplace's `repo` and optional `localPath`.
+
+```sh
+nnex ship skill patch --prepare-only
+```
+
+Review the staged documentation and release notes in `.nnex/pending`, then resume with `nnex ship skill`. The release updates the plugin version, publishes a tag and GitHub release, pins the plugin at that tag in the private marketplace, and refreshes installed Claude Code copies. This workflow has no build or test step. Use `--dry-run` to preview it; if marketplace publication is interrupted after the GitHub release, run the command again to finish it.
+
 ## Release preparation
 
 - Tool and Swift library releases can ship multiple skills and publish them to a marketplace together. Select skills in `nnex init`, or configure a target-level `skills` array in `.nnex/nnex.json`. Existing single-skill configurations continue to load without manual migration.
 - Swift libraries in private repositories can publish skills through a separate marketplace. Before shipping, set `privateSkillMarketplace` in `~/.nnex/nnex.json` with the marketplace's `repo` and optional `localPath`. Public package repositories continue to use `skillMarketplace`.
-- When answering a missing skill setting on the command line, repeat `--skill` for each folder. Interactive releases for targets already shipping skills also offer newly discovered, unassigned skill folders; you can include them, skip them for this release, or stop offering them on later releases.
+- Tool releases can ship public and private skills together. With `privateSkillMarketplace` configured, `nnex init` offers a marketplace choice for each selected tool skill. To configure a private skill directly, use an object such as `{"path": "Skills/my-skill", "marketplace": "private"}` in the tool target's `skills` array. Private skills require a private source repository; they stay there and are pinned in the private marketplace at a `<tool>-<version>` tag. Plain path entries remain public. `ship package` does not support private skill entries.
+- Before moving a previously public tool skill to the private marketplace, manually remove its public marketplace entry and its copy from the public release repository's `Skills/` folder. nnex blocks publication while the public marketplace entry remains.
+- When answering a missing skill setting on the command line, repeat `--skill` for each folder; these entries are public. Interactive releases for targets already shipping skills also offer newly discovered, unassigned skill folders; you can include them, skip them for this release, or stop offering them on later releases.
 - Pass an exact version such as `1.2.0`, or a bump: `major`, `minor`, or `patch`. Omit the version to choose interactively.
 - Use `--ai-version` to request a version suggestion from commit history when an earlier release and a working AI command are available.
 - Configured AI skills can update documentation and public release READMEs. Their output is staged for review before publication.
