@@ -104,6 +104,8 @@ Review the staged documentation and release notes in `.nnex/pending`, then resum
 
 ## Release preparation
 
+For `nnex ship tool`, nnex reads the executable product's source target from `Package.swift` and looks for its version in `Sources/<target>/Main` within the package. The executable product and source target can have different names. If no version is found, the error reports the directory searched.
+
 For `nnex ship app` and `nnex ship cask`, app versioning supports both `project.xcproj` and `project.pbxproj`; when both exist, nnex uses `project.xcproj`. In `project.xcproj`, define `MARKETING_VERSION` on every application and app-extension target, either unconditionally or for every configuration. Missing target versions stop the update. nnex updates existing version and build-number settings, including conditional settings; it does not add missing build-number settings or change project-level settings or other target types.
 
 - Tool and Swift library releases can ship multiple skills and publish them to a marketplace together. Select skills in `nnex init`, or configure a target-level `skills` array in `.nnex/nnex.json`. Existing single-skill configurations continue to load without manual migration.
