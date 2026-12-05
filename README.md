@@ -104,6 +104,8 @@ Review the staged documentation and release notes in `.nnex/pending`, then resum
 
 ## Release preparation
 
+For `nnex ship app` and `nnex ship cask`, app versioning supports both `project.xcproj` and `project.pbxproj`; when both exist, nnex uses `project.xcproj`. In `project.xcproj`, define `MARKETING_VERSION` on every application and app-extension target, either unconditionally or for every configuration. Missing target versions stop the update. nnex updates existing version and build-number settings, including conditional settings; it does not add missing build-number settings or change project-level settings or other target types.
+
 - Tool and Swift library releases can ship multiple skills and publish them to a marketplace together. Select skills in `nnex init`, or configure a target-level `skills` array in `.nnex/nnex.json`. Existing single-skill configurations continue to load without manual migration.
 - Swift libraries in private repositories can publish skills through a separate marketplace. Before shipping, set `privateSkillMarketplace` in `~/.nnex/nnex.json` with the marketplace's `repo` and optional `localPath`. Public package repositories continue to use `skillMarketplace`.
 - Tool releases can ship public and private skills together. With `privateSkillMarketplace` configured, `nnex init` offers a marketplace choice for each selected tool skill. To configure a private skill directly, use an object such as `{"path": "Skills/my-skill", "marketplace": "private"}` in the tool target's `skills` array. Private skills require a private source repository; they stay there and are pinned in the private marketplace at a `<tool>-<version>` tag. Plain path entries remain public. `ship package` does not support private skill entries.
