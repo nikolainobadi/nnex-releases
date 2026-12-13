@@ -76,9 +76,7 @@ nnex uninstall <name>
 
 nnex offers to reinstall the Homebrew formula it replaced. The stored local binary remains available to any existing `prod-<name>` alias. Refresh an open shell with `hash -r` or open a new tab afterward. Run `nnex uninstall <name>` before installing the same tool with Homebrew yourself.
 
-After `nnex ship tool` publishes a tool installed through `nnex install`, it offers to switch the command to the Homebrew formula just shipped. Declining keeps the local command link.
-
-If the command already uses an older Homebrew installation from the same formula and tap, `nnex ship tool` runs `brew update` and upgrades it after publishing. Copies from another tap and copies already at the shipped version are left alone. If the upgrade fails, the error confirms publication and provides the `brew upgrade` command to retry after fixing the cause.
+After publishing, `nnex ship tool` updates Homebrew and installs the formula it just shipped on this Mac. If a link created by `nnex install` still points to the local build, nnex removes the link and switches the command to the shipped formula automatically. Set `localUpdates.tools` to `false` before shipping to skip the local Homebrew install. If the install fails, the error provides the Homebrew command to retry after fixing the cause.
 
 ## Install a local macOS app build
 
@@ -92,6 +90,8 @@ Replacing an existing app requires confirmation and moves the old copy to the Tr
 
 Apps installed this way are not tracked by `nnex uninstall`; remove them manually.
 
+After publishing, `nnex ship cask` installs or upgrades the shipped cask on this Mac by default. It can replace an app in `/Applications` installed outside Homebrew, including a copy from `nnex install`. Set `localUpdates.casks` to `false` before shipping to keep the existing local installation.
+
 ## Release a standalone skill plugin
 
 Run `nnex init` at the root of a private GitHub repository containing one plugin in `.claude-plugin/plugin.json`. The manifest must include a name and description. Before publishing, configure `privateSkillMarketplace` in `~/.nnex/nnex.json` with the marketplace's `repo` and optional `localPath`.
@@ -100,7 +100,7 @@ Run `nnex init` at the root of a private GitHub repository containing one plugin
 nnex ship skill patch --prepare-only
 ```
 
-Review the staged documentation and release notes in `.nnex/pending`, then resume with `nnex ship skill`. The release updates the plugin version, publishes a tag and GitHub release, pins the plugin at that tag in the private marketplace, and refreshes installed Claude Code copies. This workflow has no build or test step. Use `--dry-run` to preview it; if marketplace publication is interrupted after the GitHub release, run the command again to finish it.
+Review the staged documentation and release notes in `.nnex/pending`, then resume with `nnex ship skill`. The release updates the plugin version, publishes a tag and GitHub release, pins the plugin at that tag in the private marketplace, and by default refreshes installed copies for each host it publishes to. This workflow has no build or test step. Use `--dry-run` to preview it. If marketplace publication is interrupted after the GitHub release, run the command again to finish it.
 
 ## Release preparation
 
@@ -111,9 +111,12 @@ For `nnex ship app` and `nnex ship cask`, app versioning supports both `project.
 - Tool and Swift library releases can ship multiple skills and publish them to a marketplace together. Select skills in `nnex init`, or configure a target-level `skills` array in `.nnex/nnex.json`. Existing single-skill configurations continue to load without manual migration.
 - Swift libraries in private repositories can publish skills through a separate marketplace. Before shipping, set `privateSkillMarketplace` in `~/.nnex/nnex.json` with the marketplace's `repo` and optional `localPath`. Public package repositories continue to use `skillMarketplace`.
 - Tool releases can ship public and private skills together. With `privateSkillMarketplace` configured, `nnex init` offers a marketplace choice for each selected tool skill. To configure a private skill directly, use an object such as `{"path": "Skills/my-skill", "marketplace": "private"}` in the tool target's `skills` array. Private skills require a private source repository; they stay there and are pinned in the private marketplace at a `<tool>-<version>` tag. Plain path entries remain public. `ship package` does not support private skill entries.
+- `nnex ship tool`, `nnex ship package`, and `nnex ship skill` publish plugins with a `.codex-plugin/plugin.json` manifest to Codex alongside Claude Code by default. Set `skillHosts.codex` to `true` to publish every shipped plugin to both hosts and generate missing Codex manifests, or to `false` to publish only to Claude Code. Codex entries go into the marketplace's `.agents/plugins/marketplace.json`.
+- Set `localUpdates.skills` to `false` to skip refreshing installed plugins after publishing. Settings under `localUpdates` and `skillHosts` can go in `.nnex/nnex.json` or `~/.nnex/nnex.json`. Each project setting overrides the corresponding global setting.
 - Before moving a previously public tool skill to the private marketplace, manually remove its public marketplace entry and its copy from the public release repository's `Skills/` folder. nnex blocks publication while the public marketplace entry remains.
 - When answering a missing skill setting on the command line, repeat `--skill` for each folder; these entries are public. Interactive releases for targets already shipping skills also offer newly discovered, unassigned skill folders; you can include them, skip them for this release, or stop offering them on later releases.
 - Pass an exact version such as `1.2.0`, or a bump: `major`, `minor`, or `patch`. Omit the version to choose interactively.
+- If an interrupted tool or cask release leaves a project version higher than the last release, the interactive picker offers that version first. Pass that exact version to reuse it in a non-interactive release.
 - Use `--ai-version` to request a version suggestion from commit history when an earlier release and a working AI command are available.
 - Configured AI skills can update documentation and public release READMEs. Their output is staged for review before publication.
 - Use `--notes-file <path>` to supply release notes yourself. Without AI-generated or supplied notes, nnex stages a template for you to fill in during review.
