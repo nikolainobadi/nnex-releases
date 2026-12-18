@@ -20,6 +20,7 @@ Project config:
 ```json
 {
   "ignoredSkillFolders": ["Skills/experimental"],
+  "installTargets": ["mytool", "MyApp"],
   "localUpdates": { "casks": false },
   "releaseBranch": "main",
   "releaseOpens": ["release", "tap"],
@@ -92,9 +93,11 @@ The smallest valid global config is `{"releaseBranch": "main"}`.
 | `targets` | array, required | The releasable targets. See **Targets**. |
 | `releaseBranch` | string | The branch releases are cut from. Falls back to the global value. |
 | `releaseOpens` | array of `release`, `tap`, `marketplace`, `appStoreConnect` | The pages opened after a release. Replaces the global list rather than merging with it. The default is all four. The App Store Connect page opens regardless. |
+| `installTargets` | array of target names | The tools and macOS apps that `nnex install --all` installs, in order. They don't have to be in `targets`. Set by `nnex init`. A missing key and an empty array both mean no list. |
 | `ignoredSkillFolders` | array of paths | Skill folders that `ship tool` and `ship package` stop offering. Choosing a folder in `nnex init` removes it from the list. |
 | `localUpdates` | `{ "tools"?, "casks"?, "skills"? }` booleans | After a release, whether to install the formula, install the cask, or refresh installed skill copies on this Mac. Each key falls back to the global value, then to `true`. |
 | `skillHosts` | `{ "codex"?: bool }` | Codex shipping for skills. Falls back to the global value. See **Skill publishing** in `ship.md`. |
+| `privateShipping` | `{ "tap": "<owner>/homebrew-<name>", "notaryProfile"? }` | Set by `nnex init` when only a company installs the project's tools and macOS apps. `tap` is the company's private tap. `notaryProfile` is the company's notarytool keychain profile, and falls back to the global one. Targets shipped this way have no `distribution.github`. Read by `ship private tool` and `ship private cask`. |
 | `ai` | `{ "skills"?: [AI skill], "disabled"?: [id] }` | Project AI skills, merged with the global ones. See **AI skills**. |
 
 ## Targets
@@ -157,7 +160,7 @@ An AI skill is `{ "id", "prompt", "paths"? }`.
 | `aiConfig.maxParallelAICalls` | integer ≥ 1 | The most doc-skill calls at once. With no value, there is no limit. |
 | `aiConfig.skills` | array of AI skills | Global AI skills. |
 | `tap` | `"<owner>/homebrew-<name>"` or `{ "repo", "localPath" }` | The Homebrew tap for formulas and casks. `ship` needs `localPath`. |
-| `releaseReposPath` | folder path | Where local copies of public release repositories are kept, one subfolder each. |
+| `releaseReposPath` | folder path | Where local copies of public release repositories and company taps are kept, one subfolder each. |
 | `license` | string such as `mit` | The license for newly created public repositories and taps. |
 | `notaryProfile` | string | The notarytool keychain profile used by `ship cask`. |
 | `appStoreConnect` | `{ "keyID", "issuerID" }` | The API key used by `ship app`. The key file is `~/.appstoreconnect/private_keys/AuthKey_<keyID>.p8`. |
@@ -176,7 +179,8 @@ An AI skill is `{ "id", "prompt", "paths"? }`.
 | `skillHosts.codex` | Project, then global, then unset. |
 | AI skills | Merged as described in **AI skills**. |
 | AI commands, tap, marketplaces, `license`, `notaryProfile`, `appStoreConnect`, `completionSound`, `releaseReposPath` | Global only. |
-| `targets`, `ignoredSkillFolders` | Project only. |
+| `privateShipping.notaryProfile` | Project, then the global `notaryProfile`. |
+| `targets`, `installTargets`, `ignoredSkillFolders`, `privateShipping.tap` | Project only. The company tap never falls back to the global `tap`. |
 
 ## Checks that stop the run
 

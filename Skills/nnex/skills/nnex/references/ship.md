@@ -6,13 +6,15 @@ These commands release one target from `.nnex/nnex.json`. Each target has a `tar
 | --- | --- |
 | `package` | `library` |
 | `tool` | `tool` |
+| `private tool` | `tool`, when the project ships through a company tap |
+| `private cask` | `macOSApp`, when the project ships through a company tap |
 | `cask` | `macOSApp` |
 | `app` | `iOSApp` |
 | `skill` | `skillPlugin` |
 
 Every command here runs the shared release flow in `SKILL.md` under **Shipping a release**: version, blockers, build and test, docs and notes, review, confirmation, pending releases and resume. Its run flags are `[<version>] [--ai-version] [--dry-run] [--prepare-only] [--skip-build-and-test] [--skip-review] [--skip-docs] [--notes-file <path>]`, shortened to `[release flags]` below. Their meaning isn't repeated here.
 
-Contents: package · tool · cask · app · skill · Skill publishing
+Contents: package · tool · private tool · private cask · cask · app · skill · Skill publishing
 
 Run every command at the project's repository root. None of the flags has a short form.
 
@@ -113,8 +115,124 @@ Stops when:
 - `distribution.lastRelease` disagrees with the branch history or the public repository's latest release, or the formula is already at that version.
 - The public repository is missing and creation is declined or no `license` is set.
 - A skill can't be published (see **Skill publishing**). A private skill also needs a private project repository and `privateSkillMarketplace`, and it must not still be listed in the public marketplace.
+- A private skill's `<tool>-<version>` tag is already on another commit, or is missing while the release commit isn't checked out. This happens while publishing. Run the git command in the error, then run again.
 - A failure after publishing started resumes on a re-run. A failed Homebrew install happens after the release is finished. Run the printed `brew` command.
 <!-- /command:ship tool -->
+
+<!-- command:ship private tool -->
+## private tool
+
+```
+nnex ship private tool [release flags] [--target <name>]
+```
+
+Releases a CLI target to the company tap set by `nnex init` under `privateShipping` in `.nnex/nnex.json`. It builds release binaries, tags the release commit `<tool>-<version>` (for example `mytool-1.2.0`), creates a GitHub release for that tag in the project's own repository with the binaries, and writes the formula and a download script to the tap. Engineers install with their own GitHub login, so the project's repository and the tap must both be private or internal. With `localUpdates.tools` on (the default), it then installs the release on this Mac with `brew update` and `brew install <tap>/<tool>`. It never creates or touches a public repository.
+
+**Tag name:** when the project has a macOS app with the tool's name, ignoring case, the tag is `<App>CLI-<version>` instead of `<tool>-<version>`. For an app `Nelix` and a tool `nelix`, the tool's tag is `NelixCLI-1.2.0` and the app's is `Nelix-1.2.0`. The command and formula keep the tool's name.
+
+| Flag | Meaning |
+| --- | --- |
+| `--target <name>` | The tool target, by name. |
+
+| Question | Pass |
+| --- | --- |
+| Which tool (more than one) | `--target` |
+
+Distribution settings have no flags. The target needs `distribution.formula` and no `distribution.github`: run `nnex init` and choose the company.
+
+**Writes:**
+- The `version: "x.y.z"` line in the root command's source is rewritten.
+- The binaries are built for `distribution.formula.build.architectures` (default arm64 and x86_64).
+- The release commit is made and pushed to `origin/<branch>`.
+- The `<tool>-<version>` tag is pushed, and a GitHub release for it is created in the project's repository with the binaries.
+- The formula and the download script in the tap's local copy (`<releaseReposPath>/<owner>/<tap>`) are committed and pushed.
+- `distribution.lastRelease` is committed and pushed.
+- A local release in `~/.nnex/localReleases` is refreshed.
+
+**Prints:**
+- `Release:`, `Formula:` and `Record:` lines.
+- A `Skills:` line naming skills in the target's `skills`, which aren't shipped.
+- A `Homebrew:` line that says what happened on this Mac.
+
+Stops when:
+- There's no tool target, or `--target` names none.
+- `privateShipping` is missing, or the target has `distribution.github` or no `distribution.formula`.
+- The project's GitHub repository can't be read, or is public.
+- The tap isn't `<owner>/homebrew-<name>`, can't be found, or is public, or `releaseReposPath` is missing. A local copy of the tap that's dirty, on the wrong branch, or a different repository also stops it.
+- A `<tool>-<version>` tag is newer than `distribution.lastRelease`. A coworker may have released it: pull, then run again, or delete the tag if it isn't a release.
+- The root command doesn't have exactly one `version: "x.y.z"` line, or that line differs from the last release, or `distribution.lastRelease` isn't in the branch history.
+- The `<tool>-<version>` tag is already on another commit, or is missing while the release commit isn't checked out. This happens while publishing. Run the git command in the error, then run again.
+- The tap push is rejected. The release commit and GitHub release are done. Run the `git pull --rebase` and `git push` the error prints, then run again.
+- A failure after publishing started resumes on a re-run. A failed Homebrew install happens after the release is finished. Run the printed `brew` command.
+
+**Engineer setup.** Each engineer installs once with their own GitHub account, which needs read access to the project's repository and the tap:
+
+```
+gh auth login
+gh auth setup-git
+brew tap <owner>/<name>
+brew install <owner>/<name>/<tool>
+```
+
+Using the full name also tells Homebrew to trust that tool.
+<!-- /command:ship private tool -->
+
+<!-- command:ship private cask -->
+## private cask
+
+```
+nnex ship private cask [release flags] [--target <name>]
+```
+
+Releases a macOS app to the company tap set by `nnex init` under `privateShipping` in `.nnex/nnex.json`. It archives the app, signs it with Developer ID, then notarizes and staples it. It tags the release commit `<app>-<version>` (for example `MyApp-1.2.0`), creates a GitHub release for that tag in the project's own repository with the zipped app, and writes the cask and a download script to the tap. Engineers install with their own GitHub login, so the project's repository and the tap must both be private or internal. With `localUpdates.casks` on (the default), it then runs `brew update` and `brew install --cask <tap>/<token>` on this Mac. It adds `--force` when a copy that Homebrew didn't install is in `/Applications`. It never creates or touches a public repository.
+
+| Flag | Meaning |
+| --- | --- |
+| `--target <name>` | The macOS app target, by name. |
+
+| Question | Pass |
+| --- | --- |
+| Which macOS app (more than one) | `--target` |
+
+Distribution settings have no flags. The target needs `distribution.cask` and no `distribution.github`: run `nnex init` and choose the company. The signing team comes from the Xcode project. The notary profile is `privateShipping.notaryProfile`, then the global `notaryProfile`.
+
+**Writes:**
+- The version (build number 1) is written into the app and extension targets.
+- The zip is built in `.nnex/pending/archives`.
+- The release commit is made and pushed to `origin/<branch>`.
+- The `<app>-<version>` tag is pushed, and a GitHub release for it is created in the project's repository with the zip.
+- `Casks/<token>.rb` and the download script in the tap's local copy (`<releaseReposPath>/<owner>/<tap>`) are committed and pushed. The token is `distribution.cask.token`, defaulting to one made from the product name.
+- `distribution.lastRelease` is committed and pushed.
+
+**Prints:**
+- `Release:`, `Cask:`, `Install:` (the `brew install --cask` command) and `Record:` lines.
+- A `Homebrew:` line saying whether this Mac's copy was installed, replaced, or left alone.
+
+Stops when:
+- There's no macOS app target, or `--target` names none.
+- `privateShipping` is missing, or the target has `distribution.github` or no `distribution.cask`.
+- The project's GitHub repository can't be read, or is public.
+- The tap isn't `<owner>/homebrew-<name>`, can't be found, or is public, or `releaseReposPath` is missing. A local copy of the tap that's dirty, on the wrong branch, or a different repository also stops it.
+- No notary profile is set in either config, or the one it uses isn't on this Mac or Apple no longer accepts it. Ask the user to run `nnex init`.
+- Signing can't work: there's no signing team, no Developer ID Application certificate for it in the keychain, or the hardened runtime is off.
+- The Xcode project, the scheme, or its Release settings can't be read.
+- An `<app>-<version>` tag is newer than `distribution.lastRelease`. A coworker may have released it: pull, then run again, or delete the tag if it isn't a release.
+- `MARKETING_VERSION` is missing, differs across configurations, or is lower than the last release, or `distribution.lastRelease` isn't in the branch history. A higher value left by an interrupted release is offered as the version.
+- The `<app>-<version>` tag is already on another commit, or is missing while the release commit isn't checked out. This happens while publishing. Run the git command in the error, then run again.
+- The tap push is rejected. The release commit and GitHub release are done. Run the `git pull --rebase` and `git push` the error prints, then run again.
+- A failure after publishing started resumes on a re-run. A failed Homebrew install happens after the release is finished. Run the printed `brew` command.
+
+**Engineer setup.** The same one-time setup as `private tool`, with `--cask` on the install:
+
+```
+gh auth login
+gh auth setup-git
+brew tap <owner>/<name>
+brew install --cask <owner>/<name>/<token>
+```
+
+For example, `brew install --cask acme/tap/my-app`. Using the full name also tells Homebrew to trust that app.
+<!-- /command:ship private cask -->
 
 <!-- command:ship cask -->
 ## cask

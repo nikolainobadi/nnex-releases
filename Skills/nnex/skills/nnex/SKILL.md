@@ -106,7 +106,7 @@ Read the reference for a command group completely before running any command in 
 | Group | Commands | Reference |
 | --- | --- | --- |
 | Root commands: project setup, sounds, and local builds | `init`, `sound`, `debug`, `local-release`, `install`, `uninstall` | [references/commands.md](references/commands.md) |
-| `ship`: release a target from the project config | `ship package`, `ship tool`, `ship cask`, `ship app`, `ship skill` | [references/ship.md](references/ship.md) |
+| `ship`: release a target from the project config | `ship package`, `ship tool`, `ship private tool`, `ship private cask`, `ship cask`, `ship app`, `ship skill` | [references/ship.md](references/ship.md) |
 | The project config `.nnex/nnex.json` and the global config `~/.nnex/nnex.json`, which every command except `debug` and `uninstall` reads | | [references/config.md](references/config.md) |
 
 Read [references/config.md](references/config.md) completely before writing or changing either config file, even when a command's reference is already loaded.
