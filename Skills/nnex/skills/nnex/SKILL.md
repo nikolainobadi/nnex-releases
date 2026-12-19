@@ -91,8 +91,9 @@ Every `ship` command (`package`, `tool`, `cask`, `app`, `skill`) runs the same r
 ## After a command runs
 
 - **Aliases:** after `debug` or `local-release`, the user runs `source ~/.zshrc` or opens a new terminal.
-- **Uninstall:** after `uninstall`, open shells need `hash -r` or a new tab.
+- **Uninstall:** after `uninstall` removes a CLI, open shells need `hash -r` or a new tab.
 - **Skills:** after a release refreshes installed skills, open Claude Code sessions need `/reload-plugins` or a restart, and Codex needs a new session.
+- **Update prompt:** after a command succeeds, a Homebrew-installed nnex may print `Version <latest> of nnex is available (you have <installed>).` and ask `Update now?`. Approving runs `brew update && brew upgrade nikolainobadi/nn/nnex`. With `--yes` it prints that command instead of asking or updating. It appears only for a new minor or major version, not for a patch release alone. It never appears with `--non-interactive`, without a terminal, or in a local build.
 - **Staged releases:** a staged release (declined, `--prepare-only`, or empty notes) is finished by running the same `ship` command again.
 - **Exit codes:** a stop prints `Error: <message>` and exits non-zero. These outcomes exit 0, so read the output rather than relying on the exit code:
   - a declined confirmation, with the release staged

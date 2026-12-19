@@ -74,6 +74,7 @@ Global config:
     ]
   },
   "completionSound": { "enabled": true, "success": "Hero", "failure": "Basso" },
+  "developmentTeam": "ABCDE12345",
   "license": "mit",
   "notaryProfile": "nnex-notary",
   "privateSkillMarketplace": { "localPath": "~/Marketplaces/private-skills", "repo": "someowner/private-skills" },
@@ -163,6 +164,7 @@ An AI skill is `{ "id", "prompt", "paths"? }`.
 | `releaseReposPath` | folder path | Where local copies of public release repositories and company taps are kept, one subfolder each. |
 | `license` | string such as `mit` | The license for newly created public repositories and taps. |
 | `notaryProfile` | string | The notarytool keychain profile used by `ship cask`. |
+| `developmentTeam` | team ID string | The team `install` signs a macOS app with when the project's own signing can't work on this Mac. Saved by `install` when a team is picked. Ignored when this Mac has no Apple Development certificate for it. |
 | `appStoreConnect` | `{ "keyID", "issuerID" }` | The API key used by `ship app`. The key file is `~/.appstoreconnect/private_keys/AuthKey_<keyID>.p8`. |
 | `skillMarketplace` | `{ "repo", "localPath" }` | The marketplace for public skills. Edited by hand. nnex clones it into `localPath` when that folder is missing. |
 | `privateSkillMarketplace` | `{ "repo", "localPath" }` | The marketplace for private skills and `ship skill`. Edited by hand. |
@@ -178,7 +180,7 @@ An AI skill is `{ "id", "prompt", "paths"? }`.
 | `localUpdates.*` | Per key: project, then global, then `true`. |
 | `skillHosts.codex` | Project, then global, then unset. |
 | AI skills | Merged as described in **AI skills**. |
-| AI commands, tap, marketplaces, `license`, `notaryProfile`, `appStoreConnect`, `completionSound`, `releaseReposPath` | Global only. |
+| AI commands, tap, marketplaces, `license`, `notaryProfile`, `developmentTeam`, `appStoreConnect`, `completionSound`, `releaseReposPath` | Global only. |
 | `privateShipping.notaryProfile` | Project, then the global `notaryProfile`. |
 | `targets`, `installTargets`, `ignoredSkillFolders`, `privateShipping.tap` | Project only. The company tap never falls back to the global `tap`. |
 

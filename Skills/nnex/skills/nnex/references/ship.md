@@ -184,7 +184,7 @@ Using the full name also tells Homebrew to trust that tool.
 nnex ship private cask [release flags] [--target <name>]
 ```
 
-Releases a macOS app to the company tap set by `nnex init` under `privateShipping` in `.nnex/nnex.json`. It archives the app, signs it with Developer ID, then notarizes and staples it. It tags the release commit `<app>-<version>` (for example `MyApp-1.2.0`), creates a GitHub release for that tag in the project's own repository with the zipped app, and writes the cask and a download script to the tap. Engineers install with their own GitHub login, so the project's repository and the tap must both be private or internal. With `localUpdates.casks` on (the default), it then runs `brew update` and `brew install --cask <tap>/<token>` on this Mac. It adds `--force` when a copy that Homebrew didn't install is in `/Applications`. It never creates or touches a public repository.
+Releases a macOS app to the company tap set by `nnex init` under `privateShipping` in `.nnex/nnex.json`. It archives the app, signs it with Developer ID, then notarizes and staples it. When the keychain has no Developer ID certificate for the team, it prints a notice and continues, and Xcode tries to sign with Apple's cloud-managed one. A resumed publish doesn't repeat the notice. It tags the release commit `<app>-<version>` (for example `MyApp-1.2.0`), creates a GitHub release for that tag in the project's own repository with the zipped app, and writes the cask and a download script to the tap. Engineers install with their own GitHub login, so the project's repository and the tap must both be private or internal. With `localUpdates.casks` on (the default), it then runs `brew update` and `brew install --cask <tap>/<token>` on this Mac. It adds `--force` when a copy that Homebrew didn't install is in `/Applications`. It never creates or touches a public repository.
 
 | Flag | Meaning |
 | --- | --- |
@@ -214,7 +214,7 @@ Stops when:
 - The project's GitHub repository can't be read, or is public.
 - The tap isn't `<owner>/homebrew-<name>`, can't be found, or is public, or `releaseReposPath` is missing. A local copy of the tap that's dirty, on the wrong branch, or a different repository also stops it.
 - No notary profile is set in either config, or the one it uses isn't on this Mac or Apple no longer accepts it. Ask the user to run `nnex init`.
-- Signing can't work: there's no signing team, no Developer ID Application certificate for it in the keychain, or the hardened runtime is off.
+- Signing can't work: there's no signing team, or the hardened runtime is off.
 - The Xcode project, the scheme, or its Release settings can't be read.
 - An `<app>-<version>` tag is newer than `distribution.lastRelease`. A coworker may have released it: pull, then run again, or delete the tag if it isn't a release.
 - `MARKETING_VERSION` is missing, differs across configurations, or is lower than the last release, or `distribution.lastRelease` isn't in the branch history. A higher value left by an interrupted release is offered as the version.
@@ -241,7 +241,7 @@ For example, `brew install --cask acme/tap/my-app`. Using the full name also tel
 nnex ship cask [release flags] [--target <name>] [--cask-desc <text>] [--scheme <scheme>] [--public-repo <owner>/<name>] [--create-public-repo]
 ```
 
-Releases a macOS app. It archives the app, signs it with Developer ID, then notarizes and staples it. It publishes the zipped app to its public release repository and updates the cask in the Homebrew tap. With `localUpdates.casks` on (the default), it then runs `brew update` and `brew install --cask <tap>/<token>` on this Mac. It adds `--force` when a copy that Homebrew didn't install is in `/Applications`.
+Releases a macOS app. It archives the app, signs it with Developer ID, then notarizes and staples it. When the keychain has no Developer ID certificate for the team, it prints a notice and continues, and Xcode tries to sign with Apple's cloud-managed one. A resumed publish doesn't repeat the notice. It publishes the zipped app to its public release repository and updates the cask in the Homebrew tap. With `localUpdates.casks` on (the default), it then runs `brew update` and `brew install --cask <tap>/<token>` on this Mac. It adds `--force` when a copy that Homebrew didn't install is in `/Applications`.
 
 | Flag | Meaning |
 | --- | --- |
@@ -276,7 +276,7 @@ Stops when:
 - There's no macOS app target, `--target` names none, or `distribution` is incomplete or differs from a flag.
 - The global `tap`, its `localPath`, or `releaseReposPath` is missing, or a local copy of the tap or public repository is unusable.
 - The global `notaryProfile` is missing or Apple no longer accepts it.
-- Signing can't work: there's no signing team, no Developer ID Application certificate for it in the keychain, or the hardened runtime is off.
+- Signing can't work: there's no signing team, or the hardened runtime is off.
 - The Xcode project, the scheme, or its Release settings can't be read.
 - `MARKETING_VERSION` is missing, differs across configurations, or differs from the last release. A higher value left by an interrupted release is offered as the version.
 - `lastRelease` disagrees with the branch or the public repository, or the cask is already at that version.

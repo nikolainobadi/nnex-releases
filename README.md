@@ -14,6 +14,8 @@ Requires macOS 15 or later and Homebrew.
 brew install nikolainobadi/nn/nnex
 ```
 
+After a successful interactive run, the Homebrew-installed copy of nnex can offer to upgrade to a newer minor or major release. To upgrade manually, run `brew update && brew upgrade nikolainobadi/nn/nnex`.
+
 ## Get started
 
 Use nnex from your project's Git repository. Have the GitHub CLI (`gh`) installed and authenticated for GitHub publishing, along with the Swift or Xcode tools your project needs. App releases also require the appropriate Apple signing credentials and account access.
@@ -62,7 +64,7 @@ A normal release asks for confirmation before publishing. If several targets are
 
 ## Publish through a private Homebrew tap
 
-Run `nnex init` and choose the company shipping option. Both the project's GitHub repository and the existing company tap must be private or internal. If you switch from public shipping, nnex asks before removing the public release repository settings from the project configuration. For a private cask, you'll also need a working `notarytool` profile, the team's Developer ID Application certificate, and hardened runtime enabled.
+Run `nnex init` and choose the company shipping option. Both the project's GitHub repository and the existing company tap must be private or internal. If you switch from public shipping, nnex asks before removing the public release repository settings from the project configuration. For a private cask, you'll also need a working `notarytool` profile, a signing team, and hardened runtime enabled.
 
 Use `nnex ship private tool` or `nnex ship private cask` to publish. For private tool releases, the release report lists any configured skills to publish separately.
 
@@ -102,11 +104,13 @@ From your project's Git repository with a clean working tree and Xcode installed
 
 nnex uses the cask scheme recorded in `.nnex/nnex.json`, a scheme matching the app's name, or the project's only scheme. If it cannot determine the scheme, record it as `distribution.cask.scheme` for the app target before retrying.
 
-Recorded build and test commands run first. Without recorded commands, nnex proceeds directly to the Xcode Release build without fallback tests. It copies the built app into `/Applications`, using the project's signing settings without notarization.
+Recorded build and test commands run first. Without recorded commands, nnex proceeds directly to the Xcode Release build without fallback tests. It copies the built app into `/Applications` without notarization.
+
+Use `nnex install --team <id>` to sign the app build with a team that has an Apple Development certificate on this Mac. By default, nnex uses the project's signing settings when usable. If it needs a different team, it uses a valid saved choice or the only eligible team. If several teams are eligible and no saved choice applies, nnex prompts you to choose one. Supply `--team` when an unattended run needs that choice.
 
 Replacing an existing app requires confirmation and moves the old copy to the Trash. With `--non-interactive`, the existing copy is kept unless `--yes` is supplied. Quit the destination app before installing; if an installed Homebrew cask owns it, uninstall that cask before retrying.
 
-Apps installed this way are not tracked by `nnex uninstall`; remove them manually.
+Quit the app, then run `nnex uninstall <app-name>` to move a recorded app to the Trash. You can also pass the app's full path, such as `nnex uninstall "/Applications/My App.app"`. For apps installed before nnex kept install records, move the app to the Trash manually or reinstall it with `nnex install` to create a record. Use Homebrew to remove apps owned by a cask.
 
 After publishing, `nnex ship cask` installs or upgrades the shipped cask on this Mac by default. It can replace an app in `/Applications` installed outside Homebrew, including a copy from `nnex install`. Set `localUpdates.casks` to `false` before shipping to keep the existing local installation.
 
@@ -122,6 +126,8 @@ Review the staged documentation and release notes in `.nnex/pending`, then resum
 
 ## Release preparation
 
+When you run `nnex ship cask` or `nnex ship private cask`, Xcode can attempt Apple's cloud-managed signing if the signing team's Developer ID certificate is missing from the local keychain.
+
 For `nnex ship tool`, nnex reads the executable product's source target from `Package.swift` and looks for its version in `Sources/<target>/Main` within the package. The executable product and source target can have different names. If no version is found, the error reports the directory searched.
 
 For `nnex ship app` and `nnex ship cask`, app versioning supports both `project.xcproj` and `project.pbxproj`; when both exist, nnex uses `project.xcproj`. In `project.xcproj`, define `MARKETING_VERSION` on every application and app-extension target, either unconditionally or for every configuration. Missing target versions stop the update. nnex updates existing version and build-number settings, including conditional settings; it does not add missing build-number settings or change project-level settings or other target types.
@@ -130,7 +136,7 @@ For `nnex ship app` and `nnex ship cask`, app versioning supports both `project.
 - Swift libraries in private repositories can publish skills through a separate marketplace. Before shipping, set `privateSkillMarketplace` in `~/.nnex/nnex.json` with the marketplace's `repo` and optional `localPath`. Public package repositories continue to use `skillMarketplace`.
 - Tool releases can ship public and private skills together. With `privateSkillMarketplace` configured, `nnex init` offers a marketplace choice for each selected tool skill. To configure a private skill directly, use an object such as `{"path": "Skills/my-skill", "marketplace": "private"}` in the tool target's `skills` array. Private skills require a private source repository; they stay there and are pinned in the private marketplace at a `<tool>-<version>` tag. Plain path entries remain public. `ship package` does not support private skill entries.
 - `nnex ship tool`, `nnex ship package`, and `nnex ship skill` publish plugins with a `.codex-plugin/plugin.json` manifest to Codex alongside Claude Code by default. Set `skillHosts.codex` to `true` to publish every shipped plugin to both hosts and generate missing Codex manifests, or to `false` to publish only to Claude Code. Codex entries go into the marketplace's `.agents/plugins/marketplace.json`.
-- Set `localUpdates.skills` to `false` to skip refreshing installed plugins after publishing. Settings under `localUpdates` and `skillHosts` can go in `.nnex/nnex.json` or `~/.nnex/nnex.json`. Each project setting overrides the corresponding global setting.
+- After publishing, nnex refreshes installed plugins for Claude Code and Codex concurrently when both are enabled. For `nnex ship tool`, the local Homebrew update can run alongside those refreshes. Set `localUpdates.skills` to `false` to skip refreshing installed plugins after publishing. Settings under `localUpdates` and `skillHosts` can go in `.nnex/nnex.json` or `~/.nnex/nnex.json`. Each project setting overrides the corresponding global setting.
 - Before moving a previously public tool skill to the private marketplace, manually remove its public marketplace entry and its copy from the public release repository's `Skills/` folder. nnex blocks publication while the public marketplace entry remains.
 - When `nnex ship tool` publishes private skills, the source tag must point to the release commit. If it points elsewhere, nnex stops and prints a Git command to resolve it.
 - When answering a missing skill setting on the command line, repeat `--skill` for each public skill folder. When supplying a tool’s distribution through flags, choose skills with `--skill` or `--no-skill`. For a tool with distribution already configured, interactive `nnex ship tool` offers newly discovered, unassigned skill folders even if the tool has never shipped a skill. Interactive `nnex ship package` also offers those folders for targets already shipping skills. You can include offered folders, skip them for this release, or stop offering them on later releases. To add skills to a configured tool in a non-interactive release, list them in the target’s `skills` array in `.nnex/nnex.json`.

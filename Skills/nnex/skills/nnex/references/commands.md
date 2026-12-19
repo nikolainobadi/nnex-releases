@@ -150,7 +150,7 @@ Stops when:
 ## install
 
 ```
-nnex install [<target> ...] [--all]
+nnex install [<target> ...] [--all] [--team <id>]
 ```
 
 Builds one or more CLIs or macOS apps from source and installs them on this Mac. It needs a git repository with a clean working tree, even for an app.
@@ -162,15 +162,17 @@ Builds one or more CLIs or macOS apps from source and installs them on this Mac.
 | --- | --- |
 | `<target> ...` | The names of the executable products or macOS apps, installed in the order given. Picked automatically when there's only one. |
 | `--all` | Installs the targets under `installTargets` in `.nnex/nnex.json`, in that order. `nnex init` sets the list. It can't be combined with `<target>`. |
+| `--team <id>` | The ID of the team that signs the macOS app, instead of the project's own. It isn't saved, and it has no effect when no app is installed. |
 
 | Question | Pass |
 | --- | --- |
 | Which targets (more than one candidate; several can be checked) | `<target> ...` or `--all` |
+| Which team signs the app (several teams, and none settled by the rules below) | `--team <id>` |
 | Homebrew owns `<name>`: uninstall its formula and link this build? | `--yes`. Without it, Homebrew's copy is kept. |
 | `/Applications/<App>.app` exists: move it to the Trash and copy in the new build? | `--yes`. Without it, the existing app is kept and the new build is removed. |
 
 **Writes:**
-- The build and test commands of every target run first, before anything is installed. They come from `buildAndTestCommands` in `.nnex/nnex.json`. With none recorded, a CLI runs `swift build` and `swift test`, and an app runs only its build. Nothing is saved.
+- The build and test commands of every target run first, before anything is installed. They come from `buildAndTestCommands` in `.nnex/nnex.json`. With none recorded, a CLI runs `swift build` and `swift test`, and an app runs only its build. Nothing is saved. These commands run before the app build and don't get the chosen signing team.
 - CLI:
   - The stored release in `~/.nnex/localReleases/<name>/` is replaced, even when Homebrew's copy is then kept.
   - On approval, `brew uninstall <tap>/<formula>` runs.
@@ -180,12 +182,24 @@ Builds one or more CLIs or macOS apps from source and installs them on this Mac.
   - The build is staged in `~/.nnex/localReleases/.staging/<name>/`.
   - On approval, the old app is moved to the Trash.
   - The new app is copied into `/Applications`.
-  - No install record is kept, so `uninstall` doesn't handle apps.
+  - `~/.nnex/appInstalls/<App>.json` records the app's target and its path, so `uninstall` can find it.
+  - A team picked at the prompt is saved as `developmentTeam` in `~/.nnex/nnex.json`, even when the existing app is kept. With no global config, it isn't saved.
 - App scheme: the cask scheme recorded in `.nnex/nnex.json` is used. With none recorded, it uses the scheme named like the app, or else the only scheme. A recorded scheme that isn't in the project stops the run.
+- App signing: the project is never edited. The first of these that applies is used:
+  1. `--team <id>`.
+  2. The project's own signing, when one of these is true:
+     - Signing is off, or the project is set to "Sign to Run Locally".
+     - Its team has a certificate on this Mac: Apple Development for automatic signing, any valid one for manual signing.
+     - Its signing settings or this Mac's certificates can't be read.
+  3. The saved `developmentTeam`, if its Apple Development certificate is still on this Mac.
+  4. The only team with an Apple Development certificate.
+  5. The team picked at the prompt.
+
+  An app that needs a provisioning profile can still fail during the build.
 
 **Prints**, for each target, in order, with a blank line between targets:
 - CLI: `Installed <name>: <link> runs the build at <binary>.` or `Reinstalled ...`. When Homebrew was replaced, it adds `Run 'nnex uninstall <name>' to switch back.`
-- App: `Installed <appPath>.` or `Replaced <appPath>. The old copy is in the Trash.`
+- App: `Installed <appPath>.` or `Replaced <appPath>. The old copy is in the Trash.` When nnex chose the team, it adds `The build was signed with <team> (<id>) instead of the project's own signing.`, and for a picked team, whether it was saved.
 - Kept outcomes, both exit 0: `Kept Homebrew's <formula> ...` or `Kept the existing <appPath>, and removed the new build.`
 
 Stops when:
@@ -197,6 +211,8 @@ Stops when:
 - App:
   - No schemes can be read.
   - The scheme can't be chosen (record `distribution.cask.scheme`).
+  - `--team` names a team with no Apple Development certificate on this Mac (the message lists the ones it has), or the certificates can't be read.
+  - The project's own signing can't work and this Mac has no Apple Development certificate. Add an account in Xcode > Settings > Accounts.
 - A build or test command of any target fails. Nothing is stored, linked or copied.
 - With several targets, the first one that fails to install stops the run. The message starts with `Stopped at <name>:`, lists the targets installed, kept and not started, and gives the `nnex install ...` command that finishes the rest. Targets already installed stay installed.
 - After the build:
@@ -206,39 +222,53 @@ Stops when:
     - A Homebrew cask owns the app (run `brew uninstall --cask <token>` first).
     - The app is running.
     - The copy into `/Applications` fails.
+    - The install record can't be saved. The app is already installed; fix the cause and run `nnex install` again.
     - The staging folder can't be removed.
+    - The picked team can't be saved. The app step is already finished.
 <!-- /command:install -->
 
 <!-- command:uninstall -->
 ## uninstall
 
 ```
-nnex uninstall [<name>]
+nnex uninstall [<name or path>]
 ```
 
-Removes a CLI link made by `nnex install`, and can reinstall the Homebrew formula that the link replaced. The stored build in `~/.nnex/localReleases/<name>/` is kept, so `prod-<name>` still works. It runs from any folder.
+Removes one CLI or macOS app installed by `nnex install`. It runs from any folder.
+
+- CLI: removes the link, and can reinstall the Homebrew formula that the link replaced. The stored build in `~/.nnex/localReleases/<name>/` is kept, so `prod-<name>` still works.
+- App: moves it to the Trash without asking for confirmation. Its settings and data in `~/Library` are kept.
+
+An app installed before nnex kept app records isn't listed. Run `nnex install` for it again, or move it to the Trash by hand.
 
 | Flag | Meaning |
 | --- | --- |
-| `<name>` | The installed tool to remove. |
+| `<name or path>` | The installed CLI or app to remove. A CLI matches by its name or link path. An app matches by its target name, its name in `/Applications` without `.app`, or its full path. Pass the full path when a CLI and an app share a name: `nnex uninstall /Applications/<App>.app`. |
 
 | Question | Pass |
 | --- | --- |
-| Which installed tool (more than one) | `<name>` |
+| Which one to remove (more than one on record, or a name that matches several) | `<name or path>` |
 | Reinstall `<tap>/<formula>` from Homebrew? (only when install replaced one) | `--yes`. Without it, the formula stays uninstalled. |
 
 **Writes:**
-- Removes the link in Homebrew's `bin` (a link already gone is fine), and deletes `metadata/install.json`.
-- On approval, runs `brew update` and `brew install <tap>/<formula>`.
+- CLI: removes the link in Homebrew's `bin` (a link already gone is fine), and deletes `metadata/install.json`. On approval, runs `brew update` and `brew install <tap>/<formula>`.
+- App: moves `/Applications/<App>.app` to the Trash (an app already gone is fine), and deletes `~/.nnex/appInstalls/<App>.json`.
 
 **Prints:**
-- `Removed <link>. The build in ~/.nnex/localReleases/<name> was kept.`
-- Then either `Reinstalled <formula> from Homebrew.` or `Left <formula> uninstalled. Run 'brew install <formula>' to get it back.`
-- Always a reminder to run `hash -r` or open a new tab.
+- CLI: `Removed <link>. The build in ~/.nnex/localReleases/<name> was kept.`, or `<link> was already gone, so only the install record for <name> was removed.`
+  - When install replaced a formula, then either `Reinstalled <formula> from Homebrew.` or `Left <formula> uninstalled. Run 'brew install <formula>' to get it back.`
+  - Always a reminder to run `hash -r` or open a new tab.
+- App: `Moved <appPath> to the Trash. Its settings and data in ~/Library were left alone.`, or `<appPath> was already gone, so only its install record was removed.`
 
 Stops when:
-- Nothing was installed with `nnex install`, or `<name>` wasn't.
-- The link no longer points at nnex's build. Both the link and the record are left alone.
-- The link can't be removed (nothing changed), or the record can't be deleted (the link is already gone).
-- `brew install` fails after the link was removed. No copy of the tool is installed. Run the printed `brew install` command once the cause is fixed.
+- Nothing installed with `nnex install` is on record, or nothing on record matches `<name or path>`.
+- CLI:
+  - The link no longer points at nnex's build. Both the link and the record are left alone.
+  - The link can't be removed (nothing changed), or the record can't be deleted (the link is already gone).
+  - `brew install` fails after the link was removed. No copy of the tool is installed. Run the printed `brew install` command once the cause is fixed.
+- App:
+  - A Homebrew cask now owns it. Run `brew uninstall --cask <token>`, then `nnex uninstall` again to clear nnex's record.
+  - Homebrew's casks can't be read, so the owner is unknown. The app is left alone. CLIs can still be removed.
+  - The app is running.
+  - It can't be moved to the Trash (nothing changed), or its record can't be deleted (the app is already gone). Run it again once the cause is fixed.
 <!-- /command:uninstall -->

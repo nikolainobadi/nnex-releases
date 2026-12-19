@@ -1,5 +1,5 @@
 {
-  "version": "0.10.0",
+  "version": "0.11.0",
   "name": "nnex",
   "description": "Reference for running the nnex CLI, which ships Swift tools, libraries, skill plugins, and macOS and iOS apps as GitHub releases, and installs local builds. Use when running, choosing, or troubleshooting an nnex command, or editing its .nnex/nnex.json config.",
   "author": {
