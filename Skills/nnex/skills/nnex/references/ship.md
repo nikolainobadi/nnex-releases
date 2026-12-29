@@ -87,7 +87,7 @@ Releases a CLI target. It builds release binaries, publishes them to the tool's 
 **Writes:**
 - The `version: "x.y.z"` line in the root command's source is rewritten.
 - The skill manifests are stamped with the version.
-- The binaries are built for `distribution.formula.build.architectures` (default arm64 and x86_64).
+- The binaries are built for `distribution.formula.build.architectures` (default arm64 only). Homebrew refuses to install an arm64-only release on an Intel Mac. Set `"universal"` to ship x86_64 too.
 - The release commit is made and pushed to `origin/<branch>`.
 - The public repository is created if missing (it needs the global `license`), tagged and pushed, and its README is updated by the `publicReadme` skill when one is configured.
 - A GitHub release is created with the binaries.
@@ -145,7 +145,7 @@ Distribution settings have no flags. The target needs `distribution.formula` and
 **Writes:**
 - The `version: "x.y.z"` line in the root command's source is rewritten.
 - The skill manifests are stamped with the version.
-- The binaries are built for `distribution.formula.build.architectures` (default arm64 and x86_64).
+- The binaries are built for `distribution.formula.build.architectures` (default arm64 only). Homebrew refuses to install an arm64-only release on an Intel Mac. Set `"universal"` to ship x86_64 too.
 - The release commit is made and pushed to `origin/<branch>`.
 - The `<tool>-<version>` tag is pushed, and a GitHub release for it is created in the project's repository with the binaries.
 - The formula and the download script in the tap's local copy (`<releaseReposPath>/<owner>/<tap>`) are committed and pushed.

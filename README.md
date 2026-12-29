@@ -8,7 +8,7 @@ This repository contains release builds and release notes only. It does not cont
 
 ## Install
 
-Requires macOS 15 or later and Homebrew.
+Requires an Apple silicon Mac with macOS 15 or later and Homebrew.
 
 ```sh
 brew install nikolainobadi/nn/nnex
@@ -129,6 +129,8 @@ nnex ship skill patch --prepare-only
 Review the staged documentation and release notes in `.nnex/pending`, then resume with `nnex ship skill`. The release updates the plugin version, publishes a tag and GitHub release, pins the plugin at that tag in the private marketplace, and by default refreshes installed copies for each host it publishes to. This workflow has no build or test step. Use `--dry-run` to preview it. If marketplace publication is interrupted after the GitHub release, run the command again to finish it.
 
 ## Release preparation
+
+`nnex ship tool` and `nnex ship private tool` default to Apple silicon (`arm64`). With the default settings, nnex publishes one `<executable>.tar.gz` archive, and the generated Homebrew formula requires Apple silicon. To keep shipping binaries for both Apple silicon and Intel Macs, set `distribution.formula.build.architectures` to `"universal"` in `.nnex/nnex.json`. Use `"intel"` to ship only `x86_64`.
 
 When you run `nnex ship cask` or `nnex ship private cask`, Xcode can attempt Apple's cloud-managed signing if the signing team's Developer ID certificate is missing from the local keychain.
 

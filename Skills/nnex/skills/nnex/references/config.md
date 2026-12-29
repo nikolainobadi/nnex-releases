@@ -33,7 +33,7 @@ Project config:
       ],
       "distribution": {
         "formula": {
-          "build": { "architectures": "arm", "extraArgs": ["-Xswiftc", "-Osize"] },
+          "build": { "architectures": "universal", "extraArgs": ["-Xswiftc", "-Osize"] },
           "desc": "Does something useful from the command line",
           "testArguments": ["--version"]
         },
@@ -118,7 +118,7 @@ The smallest valid global config is `{"releaseBranch": "main"}`.
 | Key | Shape | Used by |
 | --- | --- | --- |
 | `github` | `{ "repo": "<owner>/<name>" }` | `tool`, `cask`: the public release repository. |
-| `formula` | `{ "desc", "testArguments"?, "build"?: { "architectures"?: "universal" \| "arm" \| "intel", "extraArgs"?: [string] } }` | `tool`: the Homebrew formula. If `architectures` is missing, both arm64 and x86_64 are built. `extraArgs` are passed to `swift build`, here and in `install` and `local-release`. |
+| `formula` | `{ "desc", "testArguments"?, "build"?: { "architectures"?: "universal" \| "arm" \| "intel", "extraArgs"?: [string] } }` | `tool`: the Homebrew formula. If `architectures` is missing, only arm64 is built, the same as `"arm"`. Homebrew refuses to install an arm64-only release on an Intel Mac, so set `"universal"` to ship both arm64 and x86_64. `"intel"` ships only x86_64. `extraArgs` are passed to `swift build`, here and in `install` and `local-release`. |
 | `cask` | `{ "desc", "scheme", "token"?, "homepage"? }` | `cask`: the Homebrew cask and its Xcode scheme. `install` also uses `scheme`. `token` defaults to one made from the product name, and `homepage` to the public repository. |
 | `appStore` | `{ "scheme" }` | `app`. `ship app --scheme` saves it. |
 | `lastRelease` | `{ "version", "commit" }` | Written by nnex after a release. Don't edit it by hand. Its version is checked against the tags and the public repository. |
