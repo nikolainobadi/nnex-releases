@@ -78,6 +78,7 @@ Global config:
   "license": "mit",
   "notaryProfile": "nnex-notary",
   "privateSkillMarketplace": { "localPath": "~/Marketplaces/private-skills", "repo": "someowner/private-skills" },
+  "privateTap": "someowner/homebrew-private-tools",
   "releaseBranch": "main",
   "releaseReposPath": "~/Releases",
   "skillMarketplace": { "localPath": "~/Marketplaces/skills", "repo": "someowner/skills" },
@@ -98,7 +99,7 @@ The smallest valid global config is `{"releaseBranch": "main"}`.
 | `ignoredSkillFolders` | array of paths | Skill folders that `ship tool` and `ship package` stop offering. Choosing a folder in `nnex init` removes it from the list. |
 | `localUpdates` | `{ "tools"?, "casks"?, "skills"? }` booleans | After a release, whether to install the formula, install the cask, or refresh installed skill copies on this Mac. Each key falls back to the global value, then to `true`. |
 | `skillHosts` | `{ "codex"?: bool }` | Codex shipping for skills. Falls back to the global value. See **Skill publishing** in `ship.md`. |
-| `privateShipping` | `{ "tap": "<owner>/homebrew-<name>", "notaryProfile"? }` | Set by `nnex init` when only a company installs the project's tools and macOS apps. `tap` is the company's private tap. `notaryProfile` is the company's notarytool keychain profile, and falls back to the global one. Targets shipped this way have no `distribution.github`. Read by `ship private tool` and `ship private cask`. |
+| `privateShipping` | `{ "tap": "<owner>/homebrew-<name>", "notaryProfile"? }` | Set by `nnex init` when only people you give access install the project's tools and macOS apps. `tap` is the private tap. `notaryProfile` is the notarytool keychain profile for that tap's macOS apps, and falls back to the global one. Targets shipped this way have no `distribution.github`. Read by `ship private tool` and `ship private cask`. |
 | `ai` | `{ "skills"?: [AI skill], "disabled"?: [id] }` | Project AI skills, merged with the global ones. See **AI skills**. |
 
 ## Targets
@@ -126,6 +127,7 @@ The smallest valid global config is `{"releaseBranch": "main"}`.
 
 - A plain string is a skill folder, relative to the repository root, that goes to the public `skillMarketplace`.
 - An object `{ "path": "...", "marketplace": "public" | "private" }` chooses the marketplace. A `private` skill goes to `privateSkillMarketplace` and is pinned at a `<tool>-<version>` tag of the project's own repository, which must be private.
+- `ship private tool` ignores that choice: every skill of a tool shipped through a private tap goes to `privateSkillMarketplace`, whether its entry is a plain path, `public` or `private`.
 - `ship package` refuses `"marketplace": "private"`. It picks the marketplace from the repository's visibility, so use the plain path.
 
 ## AI skills
@@ -161,13 +163,14 @@ An AI skill is `{ "id", "prompt", "paths"? }`.
 | `aiConfig.maxParallelAICalls` | integer ≥ 1 | The most doc-skill calls at once. With no value, there is no limit. |
 | `aiConfig.skills` | array of AI skills | Global AI skills. |
 | `tap` | `"<owner>/homebrew-<name>"` or `{ "repo", "localPath" }` | The Homebrew tap for formulas and casks. `ship` needs `localPath`. |
-| `releaseReposPath` | folder path | Where local copies of public release repositories and company taps are kept, one subfolder each. |
+| `privateTap` | `"<owner>/homebrew-<name>"` | Your default private tap. `nnex init` offers it when a project ships through a private tap, and can save it the first time you choose one. No `ship` command reads it. To change it, edit it by hand. |
+| `releaseReposPath` | folder path | Where local copies of public release repositories and private taps are kept, one subfolder each. |
 | `license` | string such as `mit` | The license for newly created public repositories and taps. |
 | `notaryProfile` | string | The notarytool keychain profile used by `ship cask`. |
 | `developmentTeam` | team ID string | The team `install` signs a macOS app with when the project's own signing can't work on this Mac. Saved by `install` when a team is picked. Ignored when this Mac has no Apple Development certificate for it. |
 | `appStoreConnect` | `{ "keyID", "issuerID" }` | The API key used by `ship app`. The key file is `~/.appstoreconnect/private_keys/AuthKey_<keyID>.p8`. |
 | `skillMarketplace` | `{ "repo", "localPath" }` | The marketplace for public skills. Edited by hand. nnex clones it into `localPath` when that folder is missing. |
-| `privateSkillMarketplace` | `{ "repo", "localPath" }` | The marketplace for private skills and `ship skill`. Edited by hand. |
+| `privateSkillMarketplace` | `{ "repo", "localPath" }` | The marketplace for private skills, for every skill of a tool shipped with `ship private tool`, and for `ship skill`. Edited by hand. |
 | `completionSound` | `{ "enabled"?, "success"?, "failure"? }` | The defaults are `true`, `Hero` and `Basso`. A name without `/` is a system sound. Otherwise it is a file path, and `~/` is allowed. `nnex sound` sets `enabled`. |
 | `releaseOpens`, `localUpdates`, `skillHosts` | as in the project config | The fallback when the project doesn't set them. |
 
@@ -181,8 +184,9 @@ An AI skill is `{ "id", "prompt", "paths"? }`.
 | `skillHosts.codex` | Project, then global, then unset. |
 | AI skills | Merged as described in **AI skills**. |
 | AI commands, tap, marketplaces, `license`, `notaryProfile`, `developmentTeam`, `appStoreConnect`, `completionSound`, `releaseReposPath` | Global only. |
+| `privateTap` | Global only. It's just a choice that `nnex init` offers. The tap chosen there is saved in the project as `privateShipping.tap`. |
 | `privateShipping.notaryProfile` | Project, then the global `notaryProfile`. |
-| `targets`, `installTargets`, `ignoredSkillFolders`, `privateShipping.tap` | Project only. The company tap never falls back to the global `tap`. |
+| `targets`, `installTargets`, `ignoredSkillFolders`, `privateShipping.tap` | Project only. `privateShipping.tap` never falls back to the global `tap` or `privateTap`. |
 
 ## Checks that stop the run
 

@@ -33,8 +33,8 @@ In each case nothing is saved. Ask the user to run `nnex init` themselves.
 | Default release branch, and the AI command (only when `~/.nnex/nnex.json` doesn't exist) | none: answer in a terminal |
 | Which parts of the existing `.nnex/nnex.json` to edit: release targets, build and test, skills, Homebrew and App Store, release branch, install list. Only checked parts are asked about, and checking nothing keeps the file. "Homebrew and App Store" covers a missing tap, notary profile or App Store Connect key, and starts checked when a target needs one | none |
 | Which targets to release. Configured targets start checked, and unchecking one removes it and its settings | none |
-| Who installs the tools and macOS apps: anyone (public releases and your own tap), or only the company (this repository's releases and a private tap). Asked with a tool or macOS app. Switching to the company removes `distribution.github` and asks first | none |
-| The company tap, as `<owner>/homebrew-<name>`. It must exist and be private. Tools then ship with `nnex ship private tool`, and macOS apps with `nnex ship private cask` (see `references/ship.md`) | none |
+| Who installs the tools and macOS apps: anyone (public releases and your own tap), or only people you give access (this repository's releases and a private Homebrew tap). Asked with a tool or macOS app. Switching to a private tap removes `distribution.github` and asks first | none |
+| The private tap: the one the project already uses, the default one (`privateTap` in `~/.nnex/nnex.json`), or another, typed as `<owner>/homebrew-<name>`. With neither of the first two, it's typed. It must exist and be private. Tools then ship with `nnex ship private tool`, and macOS apps with `nnex ship private cask` (see `references/ship.md`) | none |
 | How to build and test each target: keep the current commands, let the AI find them, enter them, or decide later | none |
 | Which skill folders a tool or library ships, and each skill's marketplace (asked only when `privateSkillMarketplace` is set). Current skills start checked | none |
 | The Homebrew formula or cask description | none |
@@ -42,15 +42,16 @@ In each case nothing is saved. Ask the user to run `nnex init` themselves.
 | The release branch for this project | none |
 | Which targets `nnex install --all` installs (two or more tools and macOS apps, or at least one and a saved list). Saved targets start checked, and checking none removes the list | none |
 | How notarytool signs in (macOS app, when no working notary profile exists) | none |
-| The company's notary profile: its name, and how to sign in when it isn't on this Mac (macOS app on a company tap, when the saved one doesn't work) | none |
+| The private tap's notary profile: its name, and how to sign in when it isn't on this Mac. When your own profile works, you can choose to have each person use theirs (macOS app on a private tap, when the saved one doesn't work) | none |
 | The App Store Connect API key and issuer ID (iOS app) | none |
-| The tap (create one or use an existing one), its local folder, the release repos folder, and the license for new repos (tool or macOS app, when missing). A company tap needs only the release repos folder | none |
+| The tap (create one or use an existing one), its local folder, the release repos folder, and the license for new repos (tool or macOS app, when missing). A private tap needs only the release repos folder | none |
+| Whether to make the chosen private tap the default, so `init` offers it in other projects (when a private tap was asked for in this run and `privateTap` isn't set). Answering no saves nothing, and it's asked again next time | none |
 
 A question is skipped when its answer is already known.
 
 **Writes:**
-- `~/.nnex/nnex.json`, first: the release branch, AI command, tap, release repos folder, license, notary profile name, and App Store Connect key IDs, as answered.
-- `.nnex/nnex.json`, with the chosen `nnex install --all` targets under `installTargets`, and a company tap under `privateShipping`. Its `ai`, `releaseOpens`, `localUpdates` and `skillHosts` keys are kept as they were.
+- `~/.nnex/nnex.json`, first: the release branch, AI command, tap, default private tap, release repos folder, license, notary profile name, and App Store Connect key IDs, as answered.
+- `.nnex/nnex.json`, with the chosen `nnex install --all` targets under `installTargets`, and a private tap under `privateShipping`. Its `ai`, `releaseOpens`, `localUpdates` and `skillHosts` keys are kept as they were.
 - `.gitignore`: `.nnex/pending/` is added when it isn't ignored yet.
 
 **Prints:** `Created`, `Updated` or `Kept .nnex/nnex.json`, with the targets and settings saved.
@@ -60,7 +61,7 @@ Stops when:
 - No `Package.swift` or `.xcodeproj` is at the root, no release targets are found, or `.nnex/nnex.json` has duplicate target names.
 - An app has no `.xcodeproj` or no schemes, or no App Store Connect key is in `~/.appstoreconnect/private_keys` (iOS).
 - A target or tap value entered isn't in the form `<owner>/<name>` or `<owner>/homebrew-<name>`.
-- The company tap doesn't exist, isn't visible to the account, or is public, or a company notary profile said to be on this Mac doesn't work. Nothing is saved.
+- The private tap doesn't exist, isn't visible to the account, or is public, or a private notary profile said to be on this Mac doesn't work. Nothing is saved.
 - A step fails after something was saved. The message lists what was saved ("What was saved is kept"). Run `nnex init` again to finish.
 - Apple's notary service rejects a new profile. The keychain profile exists, but it isn't saved to `~/.nnex/nnex.json`.
 <!-- /command:init -->

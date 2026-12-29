@@ -24,7 +24,7 @@ Use nnex from your project's Git repository. Have the GitHub CLI (`gh`) installe
 nnex init
 ```
 
-Interactive setup detects targets and asks how to build, test, and distribute them. It saves project settings in `.nnex/nnex.json` and shared settings in `~/.nnex/nnex.json`. On first setup, you can choose a default release branch and an AI command, or choose no AI. For CLI tools and macOS apps, choose public releases or an existing company Homebrew tap. App targets have additional signing or App Store Connect setup.
+Interactive setup detects targets and asks how to build, test, and distribute them. It saves project settings in `.nnex/nnex.json` and shared settings in `~/.nnex/nnex.json`. On first setup, you can choose a default release branch and an AI command, or choose no AI. For CLI tools and macOS apps, choose public releases or an existing private Homebrew tap. App targets have additional signing or App Store Connect setup.
 
 When you rerun `nnex init`, you can choose which settings to edit, such as the release branch, build and test commands, or the local install list.
 
@@ -35,8 +35,8 @@ Choose the release workflow for your target:
 | `nnex ship package` | A Swift library as a tagged GitHub release |
 | `nnex ship tool` | CLI binaries to a public release repo, with a Homebrew formula update |
 | `nnex ship cask` | A signed, notarized macOS app to a public release repo, with a Homebrew cask update |
-| `nnex ship private tool` | CLI binaries to the project's own GitHub Releases, with a formula update in the company tap |
-| `nnex ship private cask` | A signed, notarized macOS app to the project's own GitHub Releases, with a cask update in the company tap |
+| `nnex ship private tool` | CLI binaries to the project's own GitHub Releases, with a formula update in the private tap |
+| `nnex ship private cask` | A signed, notarized macOS app to the project's own GitHub Releases, with a cask update in the private tap |
 | `nnex ship app` | An iOS build to App Store Connect, with version and What's New updates and a tagged GitHub release |
 | `nnex ship skill` | A standalone skill plugin as a tagged GitHub release, pinned in a private marketplace |
 
@@ -64,11 +64,15 @@ A normal release asks for confirmation before publishing. If several targets are
 
 ## Publish through a private Homebrew tap
 
-Run `nnex init` and choose the company shipping option. Both the project's GitHub repository and the existing company tap must be private or internal. If you switch from public shipping, nnex asks before removing the public release repository settings from the project configuration. For a private cask, you'll also need a working `notarytool` profile, a signing team, and hardened runtime enabled.
+Run `nnex init` and choose “Only people I give access.” Both the project's GitHub repository and the existing Homebrew tap must be private or internal. If you switch from public shipping, nnex asks before removing the public release repository settings from the project configuration. For a private cask, you'll also need a working `notarytool` profile, a signing team, and hardened runtime enabled.
 
-Use `nnex ship private tool` or `nnex ship private cask` to publish. For private tool releases, the release report lists any configured skills to publish separately.
+If you have no default private tap, `nnex init` offers to save the tap you choose as `privateTap` in `~/.nnex/nnex.json`. When prompted for a tap on future runs, you can use the project's current tap, choose your saved default, or enter a different tap. Releases use the tap saved in the project as `privateShipping.tap`.
 
-To install a company release, use a GitHub account with read access to both repositories. Run `gh auth login` and `gh auth setup-git`, then add the tap with `brew tap <owner>/<name>`. Install the tool with `brew install <owner>/<name>/<tool>` or the app with `brew install --cask <owner>/<name>/<token>`.
+Use `nnex ship private tool` or `nnex ship private cask` to publish.
+
+If the CLI target has skills, set `privateSkillMarketplace` in `~/.nnex/nnex.json` with the marketplace's `repo` and `localPath` before releasing. `nnex ship private tool` updates the skill manifests to the release version and pins every configured skill to the tool's source release tag in that marketplace, including entries marked `public`. Remove any existing listings for those skills from the configured public marketplace. Any skill dependencies must ship in the same release or already be listed in the private marketplace. To release the tool without its skills, remove them from the target in `nnex init`. If the marketplace push fails, rerun the same ship command to finish publishing the pins.
+
+To install a private Homebrew release, use a GitHub account with read access to both repositories. Run `gh auth login` and `gh auth setup-git`, then add the tap with `brew tap <owner>/<name>`. Install the tool with `brew install <owner>/<name>/<tool>` or the app with `brew install --cask <owner>/<name>/<token>`. Install the skills through the private marketplace using an account with read access to both the marketplace and the tool's source repository.
 
 ## Install several local targets
 
@@ -134,10 +138,10 @@ For `nnex ship app` and `nnex ship cask`, app versioning supports both `project.
 
 - Tool and Swift library releases can ship multiple skills and publish them to a marketplace together. Select skills in `nnex init`, or configure a target-level `skills` array in `.nnex/nnex.json`. Existing single-skill configurations continue to load without manual migration.
 - Swift libraries in private repositories can publish skills through a separate marketplace. Before shipping, set `privateSkillMarketplace` in `~/.nnex/nnex.json` with the marketplace's `repo` and optional `localPath`. Public package repositories continue to use `skillMarketplace`.
-- Tool releases can ship public and private skills together. With `privateSkillMarketplace` configured, `nnex init` offers a marketplace choice for each selected tool skill. To configure a private skill directly, use an object such as `{"path": "Skills/my-skill", "marketplace": "private"}` in the tool target's `skills` array. Private skills require a private source repository; they stay there and are pinned in the private marketplace at a `<tool>-<version>` tag. Plain path entries remain public. `ship package` does not support private skill entries.
-- `nnex ship tool`, `nnex ship package`, and `nnex ship skill` publish plugins with a `.codex-plugin/plugin.json` manifest to Codex alongside Claude Code by default. Set `skillHosts.codex` to `true` to publish every shipped plugin to both hosts and generate missing Codex manifests, or to `false` to publish only to Claude Code. Codex entries go into the marketplace's `.agents/plugins/marketplace.json`.
+- Releases with `nnex ship tool` can ship public and private skills together. With `privateSkillMarketplace` configured, `nnex init` offers a marketplace choice for each selected tool skill. To configure a private skill directly, use an object such as `{"path": "Skills/my-skill", "marketplace": "private"}` in the tool target's `skills` array. Private skills require a private source repository; they stay there and are pinned in the private marketplace at a `<tool>-<version>` tag. Plain path entries remain public. `ship package` does not support private skill entries.
+- `nnex ship tool`, `nnex ship private tool`, `nnex ship package`, and `nnex ship skill` publish plugins with a `.codex-plugin/plugin.json` manifest to Codex alongside Claude Code by default. Set `skillHosts.codex` to `true` to publish every shipped plugin to both hosts and generate missing Codex manifests, or to `false` to publish only to Claude Code. Codex entries go into the marketplace's `.agents/plugins/marketplace.json`.
 - After publishing, nnex refreshes installed plugins for Claude Code and Codex concurrently when both are enabled. For `nnex ship tool`, the local Homebrew update can run alongside those refreshes. Set `localUpdates.skills` to `false` to skip refreshing installed plugins after publishing. Settings under `localUpdates` and `skillHosts` can go in `.nnex/nnex.json` or `~/.nnex/nnex.json`. Each project setting overrides the corresponding global setting.
-- Before moving a previously public tool skill to the private marketplace, manually remove its public marketplace entry and its copy from the public release repository's `Skills/` folder. nnex blocks publication while the public marketplace entry remains.
+- With `nnex ship tool`, before moving a previously public tool skill to the private marketplace, manually remove its public marketplace entry and its copy from the public release repository's `Skills/` folder. nnex blocks publication while the public marketplace entry remains.
 - When `nnex ship tool` publishes private skills, the source tag must point to the release commit. If it points elsewhere, nnex stops and prints a Git command to resolve it.
 - When answering a missing skill setting on the command line, repeat `--skill` for each public skill folder. When supplying a tool’s distribution through flags, choose skills with `--skill` or `--no-skill`. For a tool with distribution already configured, interactive `nnex ship tool` offers newly discovered, unassigned skill folders even if the tool has never shipped a skill. Interactive `nnex ship package` also offers those folders for targets already shipping skills. You can include offered folders, skip them for this release, or stop offering them on later releases. To add skills to a configured tool in a non-interactive release, list them in the target’s `skills` array in `.nnex/nnex.json`.
 - Pass an exact version such as `1.2.0`, or a bump: `major`, `minor`, or `patch`. Omit the version to choose interactively.

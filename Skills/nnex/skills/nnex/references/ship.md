@@ -6,8 +6,8 @@ These commands release one target from `.nnex/nnex.json`. Each target has a `tar
 | --- | --- |
 | `package` | `library` |
 | `tool` | `tool` |
-| `private tool` | `tool`, when the project ships through a company tap |
-| `private cask` | `macOSApp`, when the project ships through a company tap |
+| `private tool` | `tool`, when the project ships through a private tap |
+| `private cask` | `macOSApp`, when the project ships through a private tap |
 | `cask` | `macOSApp` |
 | `app` | `iOSApp` |
 | `skill` | `skillPlugin` |
@@ -126,9 +126,11 @@ Stops when:
 nnex ship private tool [release flags] [--target <name>]
 ```
 
-Releases a CLI target to the company tap set by `nnex init` under `privateShipping` in `.nnex/nnex.json`. It builds release binaries, tags the release commit `<tool>-<version>` (for example `mytool-1.2.0`), creates a GitHub release for that tag in the project's own repository with the binaries, and writes the formula and a download script to the tap. Engineers install with their own GitHub login, so the project's repository and the tap must both be private or internal. With `localUpdates.tools` on (the default), it then installs the release on this Mac with `brew update` and `brew install <tap>/<tool>`. It never creates or touches a public repository.
+Releases a CLI target to the private tap set by `nnex init` under `privateShipping` in `.nnex/nnex.json`. It builds release binaries, tags the release commit `<tool>-<version>` (for example `mytool-1.2.0`), creates a GitHub release for that tag in the project's own repository with the binaries, and writes the formula and a download script to the tap. Engineers install with their own GitHub login, so the project's repository and the tap must both be private or internal. It also pins the target's `skills` in `privateSkillMarketplace` at the same tag. With `localUpdates.tools` on (the default), it then installs the release on this Mac with `brew update` and `brew install <tap>/<tool>`. It never creates or touches a public repository.
 
 **Tag name:** when the project has a macOS app with the tool's name, ignoring case, the tag is `<App>CLI-<version>` instead of `<tool>-<version>`. For an app `Nelix` and a tool `nelix`, the tool's tag is `NelixCLI-1.2.0` and the app's is `Nelix-1.2.0`. The command and formula keep the tool's name.
+
+**Skills:** every skill in the target's `skills` goes to `privateSkillMarketplace`, even when its entry says `public` or is a plain path. Its marketplace entry points at the project's own repository. There are no skill flags, and new skill folders aren't offered: add them with `nnex init` first. A target without `skills` needs no marketplace.
 
 | Flag | Meaning |
 | --- | --- |
@@ -138,20 +140,23 @@ Releases a CLI target to the company tap set by `nnex init` under `privateShippi
 | --- | --- |
 | Which tool (more than one) | `--target` |
 
-Distribution settings have no flags. The target needs `distribution.formula` and no `distribution.github`: run `nnex init` and choose the company.
+Distribution settings have no flags. The target needs `distribution.formula` and no `distribution.github`: run `nnex init` and choose to ship only to people you give access.
 
 **Writes:**
 - The `version: "x.y.z"` line in the root command's source is rewritten.
+- The skill manifests are stamped with the version.
 - The binaries are built for `distribution.formula.build.architectures` (default arm64 and x86_64).
 - The release commit is made and pushed to `origin/<branch>`.
 - The `<tool>-<version>` tag is pushed, and a GitHub release for it is created in the project's repository with the binaries.
 - The formula and the download script in the tap's local copy (`<releaseReposPath>/<owner>/<tap>`) are committed and pushed.
+- The skills are added or pinned in `privateSkillMarketplace` at the `<tool>-<version>` tag, in one commit that is pushed.
 - `distribution.lastRelease` is committed and pushed.
 - A local release in `~/.nnex/localReleases` is refreshed.
+- Installed copies of the skills on this Mac are refreshed when `localUpdates.skills` is on.
 
 **Prints:**
 - `Release:`, `Formula:` and `Record:` lines.
-- A `Skills:` line naming skills in the target's `skills`, which aren't shipped.
+- A `Skill:` line for each pinned skill, a `Codex:` line for each one pinned for Codex, and refresh lines.
 - A `Homebrew:` line that says what happened on this Mac.
 
 Stops when:
@@ -161,9 +166,12 @@ Stops when:
 - The tap isn't `<owner>/homebrew-<name>`, can't be found, or is public, or `releaseReposPath` is missing. A local copy of the tap that's dirty, on the wrong branch, or a different repository also stops it.
 - A `<tool>-<version>` tag is newer than `distribution.lastRelease`. A coworker may have released it: pull, then run again, or delete the tag if it isn't a release.
 - The root command doesn't have exactly one `version: "x.y.z"` line, or that line differs from the last release, or `distribution.lastRelease` isn't in the branch history.
+- The target has skills and `privateSkillMarketplace` isn't set.
+- A skill can't be published (see **Skill publishing**), or the public `skillMarketplace` still lists it. Remove that public entry, then run again.
 - The `<tool>-<version>` tag is already on another commit, or is missing while the release commit isn't checked out. This happens while publishing. Run the git command in the error, then run again.
 - The tap push is rejected. The release commit and GitHub release are done. Run the `git pull --rebase` and `git push` the error prints, then run again.
-- A failure after publishing started resumes on a re-run. A failed Homebrew install happens after the release is finished. Run the printed `brew` command.
+- Pinning the skills fails. The GitHub release and formula are done. Run again to finish: a pin that was committed but not pushed is pushed then. If the marketplace has moved on since, the run stops because its local copy (`localPath`) can't be fast-forwarded. Reconcile the copy by hand, then run again.
+- A failure after publishing started resumes on a re-run. If the skills were already pinned by then, the re-run doesn't report or refresh them. A failed Homebrew install happens after the release is finished. Run the printed `brew` command.
 
 **Engineer setup.** Each engineer installs once with their own GitHub account, which needs read access to the project's repository and the tap:
 
@@ -175,6 +183,8 @@ brew install <owner>/<name>/<tool>
 ```
 
 Using the full name also tells Homebrew to trust that tool.
+
+The skills are installed separately, from the marketplace. That needs read access to both the `privateSkillMarketplace` repository and the project's repository.
 <!-- /command:ship private tool -->
 
 <!-- command:ship private cask -->
@@ -184,7 +194,7 @@ Using the full name also tells Homebrew to trust that tool.
 nnex ship private cask [release flags] [--target <name>]
 ```
 
-Releases a macOS app to the company tap set by `nnex init` under `privateShipping` in `.nnex/nnex.json`. It archives the app, signs it with Developer ID, then notarizes and staples it. When the keychain has no Developer ID certificate for the team, it prints a notice and continues, and Xcode tries to sign with Apple's cloud-managed one. A resumed publish doesn't repeat the notice. It tags the release commit `<app>-<version>` (for example `MyApp-1.2.0`), creates a GitHub release for that tag in the project's own repository with the zipped app, and writes the cask and a download script to the tap. Engineers install with their own GitHub login, so the project's repository and the tap must both be private or internal. With `localUpdates.casks` on (the default), it then runs `brew update` and `brew install --cask <tap>/<token>` on this Mac. It adds `--force` when a copy that Homebrew didn't install is in `/Applications`. It never creates or touches a public repository.
+Releases a macOS app to the private tap set by `nnex init` under `privateShipping` in `.nnex/nnex.json`. It archives the app, signs it with Developer ID, then notarizes and staples it. When the keychain has no Developer ID certificate for the team, it prints a notice and continues, and Xcode tries to sign with Apple's cloud-managed one. A resumed publish doesn't repeat the notice. It tags the release commit `<app>-<version>` (for example `MyApp-1.2.0`), creates a GitHub release for that tag in the project's own repository with the zipped app, and writes the cask and a download script to the tap. Engineers install with their own GitHub login, so the project's repository and the tap must both be private or internal. With `localUpdates.casks` on (the default), it then runs `brew update` and `brew install --cask <tap>/<token>` on this Mac. It adds `--force` when a copy that Homebrew didn't install is in `/Applications`. It never creates or touches a public repository.
 
 | Flag | Meaning |
 | --- | --- |
@@ -194,7 +204,7 @@ Releases a macOS app to the company tap set by `nnex init` under `privateShippin
 | --- | --- |
 | Which macOS app (more than one) | `--target` |
 
-Distribution settings have no flags. The target needs `distribution.cask` and no `distribution.github`: run `nnex init` and choose the company. The signing team comes from the Xcode project. The notary profile is `privateShipping.notaryProfile`, then the global `notaryProfile`.
+Distribution settings have no flags. The target needs `distribution.cask` and no `distribution.github`: run `nnex init` and choose to ship only to people you give access. The signing team comes from the Xcode project. The notary profile is `privateShipping.notaryProfile`, then the global `notaryProfile`.
 
 **Writes:**
 - The version (build number 1) is written into the app and extension targets.
@@ -368,10 +378,10 @@ Stops when:
 
 ## Skill publishing
 
-This applies to `ship package`, `ship tool` and `ship skill`. A skill is a folder with `.claude-plugin/plugin.json`.
+This applies to `ship package`, `ship tool`, `ship private tool` and `ship skill`. A skill is a folder with `.claude-plugin/plugin.json`.
 
 **Marketplace commit**
-- The release adds or pins every skill in the marketplace's `.claude-plugin/marketplace.json`, in one commit that is pushed from the marketplace's local copy (`localPath`). Nothing is committed when every entry is already current.
+- The release adds or pins every skill in the marketplace's `.claude-plugin/marketplace.json`, in one commit that is pushed from the marketplace's local copy (`localPath`). Nothing is committed when every entry is already current, but an earlier commit that wasn't pushed is pushed.
 
 **Codex**
 - Codex shipping follows `skillHosts.codex`:
