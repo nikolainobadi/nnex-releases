@@ -90,6 +90,8 @@ nnex install
 
 nnex runs the project's recorded build and test commands, builds a release binary for this Mac, and links it into Homebrew's bin directory under the tool's own command name. Without recorded commands, it uses `swift build` and `swift test` without saving them to configuration. Use `nnex install <product>` to select one product when the project has several. The positional target replaces the former `--executable` option; update existing scripts accordingly.
 
+For CLI release builds, `nnex install` and `nnex local-release` reuse compiled Swift dependencies from the project's `.nnex/cache`. Use `--clean` to rebuild dependencies from scratch. With `nnex install`, the flag applies to every CLI target selected for that run.
+
 If Homebrew already owns the command, nnex asks before uninstalling that formula and remembers it for restoration. Declining keeps Homebrew's command but still updates the stored local build. Unrelated files and links at the destination are left alone.
 
 To remove the local command link, replace `<name>` with the installed tool's command name:
@@ -132,6 +134,8 @@ Review the staged documentation and release notes in `.nnex/pending`, then resum
 
 `nnex ship tool` and `nnex ship private tool` default to Apple silicon (`arm64`). With the default settings, nnex publishes one `<executable>.tar.gz` archive, and the generated Homebrew formula requires Apple silicon. To keep shipping binaries for both Apple silicon and Intel Macs, set `distribution.formula.build.architectures` to `"universal"` in `.nnex/nnex.json`. Use `"intel"` to ship only `x86_64`.
 
+Both tool shipping commands reuse compiled Swift dependencies from the project's `.nnex/cache` and rebuild the tool and its local Swift packages each time they build a release binary. Pass `--clean` to rebuild dependencies from scratch. A resumed publish that reuses saved release archives skips the binary build, even with `--clean`.
+
 When you run `nnex ship cask` or `nnex ship private cask`, Xcode can attempt Apple's cloud-managed signing if the signing team's Developer ID certificate is missing from the local keychain.
 
 For `nnex ship tool`, nnex reads the executable product's source target from `Package.swift` and looks for its version in `Sources/<target>/Main` within the package. The executable product and source target can have different names. If no version is found, the error reports the directory searched.
@@ -148,6 +152,7 @@ For `nnex ship app` and `nnex ship cask`, app versioning supports both `project.
 - When answering a missing skill setting on the command line, repeat `--skill` for each public skill folder. When supplying a tool’s distribution through flags, choose skills with `--skill` or `--no-skill`. For a tool with distribution already configured, interactive `nnex ship tool` offers newly discovered, unassigned skill folders even if the tool has never shipped a skill. Interactive `nnex ship package` also offers those folders for targets already shipping skills. You can include offered folders, skip them for this release, or stop offering them on later releases. To add skills to a configured tool in a non-interactive release, list them in the target’s `skills` array in `.nnex/nnex.json`.
 - Pass an exact version such as `1.2.0`, or a bump: `major`, `minor`, or `patch`. Omit the version to choose interactively.
 - If an interrupted tool or cask release leaves a project version higher than the last release, the interactive picker offers that version first. Pass that exact version to reuse it in a non-interactive release.
+- If staging or committing all changes fails during a release or private Homebrew tap update, nnex attempts to restore your previous Git staging selections.
 - Use `--ai-version` to request a version suggestion from commit history when an earlier release and a working AI command are available.
 - Configured AI skills can update documentation and public release READMEs. Their output is staged for review before publication.
 - Use `--notes-file <path>` to supply release notes yourself. Without AI-generated or supplied notes, nnex stages a template for you to fill in during review.

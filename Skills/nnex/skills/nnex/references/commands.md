@@ -6,6 +6,8 @@ Contents: init · sound · debug · local-release · install · uninstall
 
 `debug` and `local-release` add aliases to files that `~/.zshrc` must source. Both stop first, changing nothing, when it doesn't. The stop message prints the line to add (`[ -f ~/.nnex/<debug|prod>-aliases.zsh ] && source ~/.nnex/<debug|prod>-aliases.zsh`). Tell the user to add it rather than editing `~/.zshrc` yourself.
 
+`local-release` and `install` keep a CLI's compiled dependencies in the project's `.nnex/cache` and reuse them in the next release build. The CLI's own code, and every package it uses from a local path, is always rebuilt. The folder ignores itself in git and is safe to delete. **Build cache** in `references/ship.md` says what else causes a full build.
+
 <!-- command:init -->
 ## init
 
@@ -120,14 +122,15 @@ Stops when:
 ## local-release
 
 ```
-nnex local-release [--executable <product>]
+nnex local-release [--executable <product>] [--clean]
 ```
 
-Builds and tests a CLI, installs its optimized release binary for this Mac's architecture in `~/.nnex/localReleases/<name>/`, and writes a `prod-<name>` alias for it. It needs a git repository with a clean working tree, because the release records the commit it was built from. It makes no network calls or git changes.
+Builds and tests a CLI, installs its optimized release binary for this Mac's architecture in `~/.nnex/localReleases/<name>/`, and writes a `prod-<name>` alias for it. It needs a git repository with a clean working tree, because the release records the commit it was built from. It makes no git changes and no network calls of its own, but Swift may download packages during a full build.
 
 | Flag | Meaning |
 | --- | --- |
 | `--executable <product>` | The executable product to release. |
+| `--clean` | Rebuild the CLI's dependencies instead of reusing them from `.nnex/cache`. |
 
 | Question | Pass |
 | --- | --- |
@@ -136,6 +139,7 @@ Builds and tests a CLI, installs its optimized release binary for this Mac's arc
 **Writes:**
 - The build and test commands run first. They come from the target's `buildAndTestCommands` in `.nnex/nnex.json`. With none recorded, it runs `swift build` and `swift test` and doesn't save them.
 - `~/.nnex/localReleases/<name>/`: `bin/<name>`, `docs/README.md` and `metadata/local-release.json`. These replace an earlier local release. The binary is built with the target's `distribution.formula.build.extraArgs`.
+- `.nnex/cache` in the project: the compiled dependencies, kept for the next release build.
 - `~/.nnex/prod-aliases.zsh`: `alias prod-<name>=...`, written only when it changes.
 
 **Prints:** `Installed` or `Replaced the local release of <name> ...`, then `Added prod-<name> ...` or `prod-<name> is already in ...`. A preceding line notes when `swift build`/`swift test` ran because no commands are recorded.
@@ -151,7 +155,7 @@ Stops when:
 ## install
 
 ```
-nnex install [<target> ...] [--all] [--team <id>]
+nnex install [<target> ...] [--all] [--team <id>] [--clean]
 ```
 
 Builds one or more CLIs or macOS apps from source and installs them on this Mac. It needs a git repository with a clean working tree, even for an app.
@@ -164,6 +168,7 @@ Builds one or more CLIs or macOS apps from source and installs them on this Mac.
 | `<target> ...` | The names of the executable products or macOS apps, installed in the order given. Picked automatically when there's only one. |
 | `--all` | Installs the targets under `installTargets` in `.nnex/nnex.json`, in that order. `nnex init` sets the list. It can't be combined with `<target>`. |
 | `--team <id>` | The ID of the team that signs the macOS app, instead of the project's own. It isn't saved, and it has no effect when no app is installed. |
+| `--clean` | Rebuild the dependencies of every CLI in the run instead of reusing them from `.nnex/cache`. It has no effect on apps. |
 
 | Question | Pass |
 | --- | --- |
@@ -176,6 +181,7 @@ Builds one or more CLIs or macOS apps from source and installs them on this Mac.
 - The build and test commands of every target run first, before anything is installed. They come from `buildAndTestCommands` in `.nnex/nnex.json`. With none recorded, a CLI runs `swift build` and `swift test`, and an app runs only its build. Nothing is saved. These commands run before the app build and don't get the chosen signing team.
 - CLI:
   - The stored release in `~/.nnex/localReleases/<name>/` is replaced, even when Homebrew's copy is then kept.
+  - The compiled dependencies are kept in `.nnex/cache` in the project.
   - On approval, `brew uninstall <tap>/<formula>` runs.
   - The link in Homebrew's `bin` is created or replaced.
   - `metadata/install.json` records the link and the formula it replaced.

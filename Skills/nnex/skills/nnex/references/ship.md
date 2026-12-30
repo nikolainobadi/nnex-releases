@@ -14,7 +14,7 @@ These commands release one target from `.nnex/nnex.json`. Each target has a `tar
 
 Every command here runs the shared release flow in `SKILL.md` under **Shipping a release**: version, blockers, build and test, docs and notes, review, confirmation, pending releases and resume. Its run flags are `[<version>] [--ai-version] [--dry-run] [--prepare-only] [--skip-build-and-test] [--skip-review] [--skip-docs] [--notes-file <path>]`, shortened to `[release flags]` below. Their meaning isn't repeated here.
 
-Contents: package · tool · private tool · private cask · cask · app · skill · Skill publishing
+Contents: package · tool · private tool · private cask · cask · app · skill · Build cache · Skill publishing
 
 Run every command at the project's repository root. None of the flags has a short form.
 
@@ -65,7 +65,7 @@ Stops when:
 ## tool
 
 ```
-nnex ship tool [release flags] [--target <name>] [--formula-desc <text>] [--public-repo <owner>/<name>] [--create-public-repo] [--skill <folder>]... [--no-skill]
+nnex ship tool [release flags] [--target <name>] [--clean] [--formula-desc <text>] [--public-repo <owner>/<name>] [--create-public-repo] [--skill <folder>]... [--no-skill]
 ```
 
 Releases a CLI target. It builds release binaries, publishes them to the tool's public release repository, and updates its formula in the Homebrew tap. It can also ship skills: public ones are copied into the public repository and pinned in `skillMarketplace`, and private ones are pinned in `privateSkillMarketplace` at a `<tool>-<version>` tag of the project's own repository. With `localUpdates.tools` on (the default), it then installs the release on this Mac with `brew update` and `brew install <tap>/<tool>`.
@@ -73,6 +73,7 @@ Releases a CLI target. It builds release binaries, publishes them to the tool's 
 | Flag | Meaning |
 | --- | --- |
 | `--target <name>` | The tool target, by name. |
+| `--clean` | Rebuild the tool's dependencies instead of reusing them from `.nnex/cache` (see **Build cache**). |
 | `--public-repo <owner>/<name>` | Only answers a missing `distribution.github.repo`. Otherwise it must match it. |
 | `--formula-desc <text>` | Only answers a missing `distribution.formula.desc`. Otherwise it must match it. |
 | `--skill <folder>`, `--no-skill` | Only answer a missing `skills` on a target with no `distribution`. Otherwise they must match the configured `skills`. Skills passed here are public. |
@@ -88,6 +89,7 @@ Releases a CLI target. It builds release binaries, publishes them to the tool's 
 - The `version: "x.y.z"` line in the root command's source is rewritten.
 - The skill manifests are stamped with the version.
 - The binaries are built for `distribution.formula.build.architectures` (default arm64 only). Homebrew refuses to install an arm64-only release on an Intel Mac. Set `"universal"` to ship x86_64 too.
+- Compiled dependencies are kept in the project's `.nnex/cache` (see **Build cache**).
 - The release commit is made and pushed to `origin/<branch>`.
 - The public repository is created if missing (it needs the global `license`), tagged and pushed, and its README is updated by the `publicReadme` skill when one is configured.
 - A GitHub release is created with the binaries.
@@ -123,7 +125,7 @@ Stops when:
 ## private tool
 
 ```
-nnex ship private tool [release flags] [--target <name>]
+nnex ship private tool [release flags] [--target <name>] [--clean]
 ```
 
 Releases a CLI target to the private tap set by `nnex init` under `privateShipping` in `.nnex/nnex.json`. It builds release binaries, tags the release commit `<tool>-<version>` (for example `mytool-1.2.0`), creates a GitHub release for that tag in the project's own repository with the binaries, and writes the formula and a download script to the tap. Engineers install with their own GitHub login, so the project's repository and the tap must both be private or internal. It also pins the target's `skills` in `privateSkillMarketplace` at the same tag. With `localUpdates.tools` on (the default), it then installs the release on this Mac with `brew update` and `brew install <tap>/<tool>`. It never creates or touches a public repository.
@@ -135,6 +137,7 @@ Releases a CLI target to the private tap set by `nnex init` under `privateShippi
 | Flag | Meaning |
 | --- | --- |
 | `--target <name>` | The tool target, by name. |
+| `--clean` | Rebuild the tool's dependencies instead of reusing them from `.nnex/cache` (see **Build cache**). |
 
 | Question | Pass |
 | --- | --- |
@@ -146,6 +149,7 @@ Distribution settings have no flags. The target needs `distribution.formula` and
 - The `version: "x.y.z"` line in the root command's source is rewritten.
 - The skill manifests are stamped with the version.
 - The binaries are built for `distribution.formula.build.architectures` (default arm64 only). Homebrew refuses to install an arm64-only release on an Intel Mac. Set `"universal"` to ship x86_64 too.
+- Compiled dependencies are kept in the project's `.nnex/cache` (see **Build cache**).
 - The release commit is made and pushed to `origin/<branch>`.
 - The `<tool>-<version>` tag is pushed, and a GitHub release for it is created in the project's repository with the binaries.
 - The formula and the download script in the tap's local copy (`<releaseReposPath>/<owner>/<tap>`) are committed and pushed.
@@ -375,6 +379,16 @@ Stops when:
 - The marketplace already has an entry with the plugin's name that isn't a URL entry for this repository.
 - Pinning fails after the GitHub release. Run `nnex ship skill` again to finish at the marketplace step.
 <!-- /command:ship skill -->
+
+## Build cache
+
+This applies to `ship tool` and `ship private tool`. Both keep a tool's compiled dependencies in the project's `.nnex/cache` and reuse them in the next release build.
+
+- **Only dependencies are reused.** The tool's own code, and every package it uses from a local path, is rebuilt each time.
+- **Some builds are slow once.** A change to `Package.resolved`, the Swift version, the macOS SDK or the build flags rebuilds everything. So does a cache that is missing or incomplete.
+- **`--clean` rebuilds everything.** It deletes this tool's cache for the architectures being built, then fills it again. Use it when a release seems to contain an old or broken dependency. It builds the versions in `Package.resolved` and doesn't update them.
+- **`--clean` has no effect when nothing is built:** with `--dry-run` or `--prepare-only`, or when a resumed release reuses the binaries it saved.
+- **The folder is safe to delete,** and it ignores itself in git.
 
 ## Skill publishing
 
